@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Menu - Digital Menu</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        .search-container { padding: 10px 7%; background: #fff; display: flex; justify-content: center; }
+        .search-box { width: 100%; max-width: 500px; padding: 12px 20px; border: 2px solid #eee; border-radius: 30px; font-family: 'Prompt', sans-serif; outline: none; transition: 0.3s; }
+        .search-box:focus { border-color: #ff4757; box-shadow: 0 0 10px rgba(255, 71, 87, 0.1); }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="logo">Smart<span>Menu</span></div>
+        <div class="dropdown">
+            <button class="dropbtn" onclick="toggleDropdown()">
+                🌐 <span id="current-lang-label">ไทย</span>
+            </button>
+            <div id="langDropdown" class="dropdown-content">
+                <a href="#" onclick="changeLanguage('th', 'ไทย')">ไทย</a>
+                <a href="#" onclick="changeLanguage('en', 'English')">English</a>
+                <a href="#" onclick="changeLanguage('jp', '日本語')">日本語</a>
+                <a href="#" onclick="changeLanguage('cn', '中文')">中文</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="search-container">
+        <input type="text" id="menuSearch" class="search-box" placeholder="ค้นหาเมนูอาหาร..." onkeyup="searchMenu()">
+    </div>
+
+    <div class="category-container">
+        <div class="category-scroll">
+            <button class="cat-btn active" onclick="filterMenu('thai', this)" data-key="cat_thai">อาหารไทย</button>
+            <button class="cat-btn" onclick="filterMenu('western', this)" data-key="cat_western">อาหารฝรั่ง</button>
+            <button class="cat-btn" onclick="filterMenu('indian', this)" data-key="cat_indian">อาหารอินเดีย</button>
+            <button class="cat-btn" onclick="filterMenu('dessert', this)" data-key="cat_dessert">ของหวาน</button>
+            <button class="cat-btn" onclick="filterMenu('drink', this)" data-key="cat_drink">เครื่องดื่ม</button>
+        </div>
+    </div>
+
+    <main id="menu-grid" class="menu-grid"></main>
+
+    <script>
+        const translations = {
+            th: { cat_thai: "อาหารไทย", cat_western: "อาหารฝรั่ง", cat_indian: "อาหารอินเดีย", cat_dessert: "ของหวาน", cat_drink: "เครื่องดื่ม", allergy: "ข้อมูลการแพ้", ingredients_label: "ส่วนประกอบ", spicy_label: "ระดับความเผ็ด", search_placeholder: "ค้นหาเมนูอาหาร..." },
+            en: { cat_thai: "Thai", cat_western: "Western", cat_indian: "Indian", cat_dessert: "Dessert", cat_drink: "Drinks", allergy: "Allergy Info", ingredients_label: "Ingredients", spicy_label: "Spiciness", search_placeholder: "Search menu..." },
+            jp: { cat_thai: "タイ料理", cat_western: "洋食", cat_indian: "インド料理", cat_dessert: "デザート", cat_drink: "飲み物", allergy: "アレルギー情報", ingredients_label: "材料", spicy_label: "辛さ", search_placeholder: "メニューを検索..." },
+            cn: { cat_thai: "泰国菜", cat_western: "西餐", cat_indian: "印度菜", cat_dessert: "甜点", cat_drink: "饮料", allergy: "过敏原信息", ingredients_label: "配料", spicy_label: "辣度", search_placeholder: "搜索菜单..." }
+        };
+
+        const foodData = {
+            thai: [
+                { name: {th: "ต้มยำกุ้ง", en: "Tom Yum Goong", jp: "トムヤムクン", cn: "冬阴功"}, desc: {th: "ซุปสมุนไพรไทยรสจัดจ้าน", en: "Spicy and sour Thai soup.", jp: "スパイシーで酸味のあるタイのスープ", cn: "酸辣泰式汤"}, ingredients: {th: "กุ้งแม่น้ำ, เห็ดฟาง, ตะไคร้, ใบมะกรูด, ข่า, พริกขี้หนู, มะนาว, น้ำปลา", en: "River prawn, mushroom, lemongrass, galangal, chili, lime, fish sauce", jp: "エビ、茸、レモングラス、唐辛子、ライム、魚醤", cn: "虾、菇、香茅、辣椒、青柠、鱼露"}, spicy: 4, allergy: "Shrimp, Fish Sauce", image: "https://www.mfoodservice.com/images/admin/img/42.png" },
+                { name: {th: "ผัดไทย", en: "Pad Thai", jp: "パッタイ", cn: "泰式炒粉"}, desc: {th: "เส้นจันท์ผัดซอสมะขามสูตรเข้มข้น", en: "Stir-fried rice noodles with tamarind sauce.", jp: "タマリンドソースのタイ風焼きそば", cn: "泰式酱炒河粉"}, ingredients: {th: "เส้นจันท์, กุ้งแห้ง, เต้าหู้เหลือง, ถั่วงอก, กุยช่าย, ไข่ไก่, ถั่วลิสง, ซอสมะขามเปียก", en: "Rice noodles, dried shrimp, tofu, bean sprouts, chives, egg, peanuts, tamarind sauce", jp: "ライスヌードル、干しエビ、豆腐、もやし", cn: "河粉、虾米、豆腐、豆芽"}, spicy: 1, allergy: "Peanut, Egg, Shrimp", image: "https://i.ytimg.com/vi/1VyiIJXf2uE/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLCQcLLc6ZsYXXJbUjX47hnqkPQ1-Q" },
+                { name: {th: "แกงเขียวหวาน", en: "Green Curry", jp: "グリーンカレー", cn: "青咖喱"}, desc: {th: "แกงกกะทิรสละมุน หอมกลิ่นพริกแกง", en: "Creamy green curry with coconut milk.", jp: "ココナッツミルクのグリーンカレー", cn: "椰奶青咖喱"}, ingredients: {th: "เนื้อไก่/หมู, มะเขือเปราะ, มะเขือพวง, กะทิ, พริกแกงเขียวหวาน, ใบโหระพา, พริกชี้ฟ้า", en: "Chicken/Pork, eggplant, coconut milk, green curry paste, basil, chili", jp: "鶏肉、茄子、ココナッツミルク", cn: "鸡肉、茄子、椰奶"}, spicy: 3, allergy: "Shrimp Paste, Coconut", image: "https://d3h1lg3ksw6i6b.cloudfront.net/media/image/2022/09/16/f083c309eaab40b8b21efa7eaeda4b87_How_To_Make_Thai_Green_Curry_Like_A_MICHELIN_Starred_Restaurant2.jpg" },
+                { name: {th: "ส้มตำไทย", en: "Som Tum", jp: "ソムタム", cn: "青木瓜沙拉"}, desc: {th: "มะละกอแซ่บคลุกเคล้าเครื่องปรุงรสจัด", en: "Spicy green papaya salad.", jp: "青パパイヤのスパイシーサラダ", cn: "酸辣青木瓜沙拉"}, ingredients: {th: "มะละกอดิบ, แครอท, ถั่วฝักยาว, มะเขือเทศสีดา, ถั่วลิสง, กุ้งแห้ง, มะนาว, น้ำตาลปี๊บ", en: "Papaya, carrot, long bean, tomato, peanuts, dried shrimp, lime, palm sugar", jp: "パパイヤ、人参、トマト、ピーナッツ", cn: "青木瓜、胡萝卜、西红柿、花生"}, spicy: 5, allergy: "Peanut, Dried Shrimp", image: "https://www.thaitechno.net/uploadedimages/c1/Product_34935_958233963_fullsize.jpg" },
+                { name: {th: "ข้าวเหนียวมะม่วง", en: "Mango Sticky Rice", jp: "マンゴーもち米", cn: "芒果糯米饭"}, desc: {th: "ข้าวเหนียวมูนกะทิหอมหวาน", en: "Sweet sticky rice with coconut milk.", jp: "マンゴーとココナッツミルクのもち米", cn: "芒果椰汁糯米饭"}, ingredients: {th: "มะม่วงน้ำดอกไม้สุก, ข้าวเหนียวเขี้ยวงู, กะทิสด, น้ำตาลทราย, เกลือ, ถั่วทองคั่ว", en: "Ripe mango, sticky rice, coconut milk, sugar, salt", jp: "完熟マンゴー、もち米、砂糖、塩", cn: "熟芒果、糯米、糖、盐"}, allergy: "Coconut", image: "https://static.thairath.co.th/media/dFQROr7oWzulq5Fa4L9Li4FZdTxInCszMGIaNGL8TChHJw2dsW7S8TciWxonNDvkA4B.webp" }
+            ],
+            western: [
+                { name: {th: "สเต็กเนื้อ", en: "Steak", jp: "サーロインステーキ", cn: "西冷牛排"}, desc: {th: "เนื้อย่างระดับพรีเมียม", en: "Premium grilled beef.", jp: "プレミアムグリルビーフステーキ", cn: "特级烤牛排"}, ingredients: {th: "เนื้อวัว, เกลือทะเล, พริกขี้หนูดำ, เนยสด, โรสแมรี่, กระเทียม", en: "Beef, sea salt, black pepper, butter, rosemary, garlic", jp: "牛肉、塩、黒胡椒", cn: "牛肉、海盐、黑胡椒"}, allergy: "Butter", image: "https://www.themercuryville.com/wp-content/uploads/2024/08/%E0%B8%A3%E0%B8%B0%E0%B8%94%E0%B8%B1%E0%B8%9A%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B8%AA%E0%B8%B8%E0%B8%81%E0%B8%82%E0%B8%AD%E0%B8%87%E0%B9%80%E0%B8%99%E0%B8%B7%E0%B9%89%E0%B8%AD%E0%B9%81%E0%B8%9A%E0%B8%9A-Medium-Rare.jpg" },
+                { name: {th: "เบอร์เกอร์เนื้อ", en: "Beef Burger", jp: "ビーフバーガー", cn: "牛肉汉堡"}, desc: {th: "เนื้อฉ่ำพร้อมชีสและผักสด", en: "Juicy beef patty with cheese.", jp: "チーズ入りビーフバーガー", cn: "芝士牛肉汉堡"}, ingredients: {th: "เนื้อวัวบด, ขนมปังบัน, ชีสเชดด้า, ผักกาดหอม, มะเขือเทศ, หอมหัวใหญ่, ซอสมะเขือเทศ", en: "Ground beef, bun, cheddar cheese", jp: "挽肉、バンズ、チーズ", cn: "牛肉碎、汉堡面包、芝士"}, allergy: "Gluten, Dairy", image: "https://pixabay.com/get/g4f2c4cc07bbcd27b22472bbc2d7fec1da7be8c5ef5d81a2a8873c7c7f66dd2f63d34751b09c206929ddec7cb295e25b07749b06036ed3f8ae6a17779f2f1fead_1920.jpg" },
+                { name: {th: "พาสต้าคาโบนาร่า", en: "Carbonara", jp: "カルボナーラ", cn: "培根蛋酱面"}, desc: {th: "พาสต้าซอสครีมเข้มข้น", en: "Classic creamy pasta.", jp: "濃厚なクリームソースのパスタ", cn: "经典奶油意面"}, ingredients: {th: "เส้นสปาเก็ตตี้, ไข่ไก่ (เฉพาะไข่แดง), พาร์เมซานชีส, เบคอน, พริกไทยดำ", en: "Spaghetti, egg yolk, parmesan cheese", jp: "スパゲッティ、卵、パルメザン", cn: "意大利面、鸡蛋、帕玛森"}, allergy: "Gluten, Egg, Dairy", image: "https://pixabay.com/get/g5fb96384968ce570d915d732b4ce1ef4ff7a1f63bc7cfad4dc8446f08ae30f7fb3f2b07c740d58d3c8f3d8f344b5ce96a03ccbb743721c4d57eb9f67db82310e_1920.jpg" },
+                { name: {th: "พิซซ่ามาเกริต้า", en: "Pizza Margherita", jp: "マルゲリータ", cn: "玛格丽特比萨"}, desc: {th: "พิซซ่าหน้ามะเขือเทศและชีส", en: "Tomato, mozzarella, and basil pizza.", jp: "トマト、モッツァレラ、バジルのピザ", cn: "玛格丽特比萨"}, ingredients: {th: "แป้งพิซซ่าโฮมเมด, ซอสมะเขือเทศเข้มข้น, ชีสมอสซาเรลล่าสด", en: "Pizza dough, tomato sauce, mozzarella", jp: "生地、トマト、モッツァレラ", cn: "面团、番茄、马苏里拉"}, allergy: "Gluten, Dairy", image: "https://media.istockphoto.com/id/905492462/th/%E0%B8%A3%E0%B8%B9%E0%B8%9B%E0%B8%96%E0%B9%88%E0%B8%B2%E0%B8%A2/%E0%B8%9E%E0%B8%B4%E0%B8%8B%E0%B8%8B%E0%B9%88%E0%B8%B2-margarita-%E0%B8%81%E0%B8%B1%E0%B8%9A%E0%B8%8A%E0%B8%B5%E0%B8%AA%E0%B8%A1%E0%B8%AD%E0%B8%AA%E0%B8%8B%E0%B8%B2%E0%B9%80%E0%B8%A3%E0%B8%A5%E0%B8%A5%E0%B9%88%E0%B8%B2%E0%B9%83%E0%B8%9A%E0%B9%82%E0%B8%AB%E0%B8%A3%E0%B8%B0%E0%B8%9E%E0%B8%B2%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%A1%E0%B8%B0%E0%B9%80%E0%B8%82%E0%B8%B7%E0%B8%AD%E0%B9%80%E0%B8%97%E0%B8%A8%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B9%81%E0%B8%9A%E0%B8%9A%E0%B8%AA%E0%B9%8D%E0%B8%B2%E0%B8%AB%E0%B8%A3%E0%B8%B1%E0%B8%9A%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B8%AD%E0%B8%AD%E0%B8%81%E0%B9%81%E0%B8%9A%E0%B8%9A%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B9%80%E0%B8%A1%E0%B8%99%E0%B8%B9%E0%B8%82%E0%B8%AD%E0%B8%87%E0%B8%A3%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B8%AD%E0%B8%B2.jpg?s=612x612&w=0&k=20&c=HmJoOU2FY8SDiDFtfaPKPr0vVXTReo0pavCKRf6HFpM=" },
+                { name: {th: "สลัดซีซาร์", en: "Caesar Salad", jp: "シーザーサラダ", cn: "凯撒沙拉"}, desc: {th: "ผักสดคลุกซอสเข้มข้น", en: "Romaine lettuce with Caesar dressing.", jp: "シーザードレッシングのサラダ", cn: "凯撒沙拉"}, ingredients: {th: "ผักกาดคอส, ขนมปังกรอบ, เบคอนกรอบ, พาร์เมซานชีส, น้ำสลัดซีซาร์", en: "Romaine, croutons, bacon, parmesan", jp: "レタス、クルトン、ベーコン", cn: "生菜、面包丁、培根"}, allergy: "Dairy, Egg, Fish", image: "https://images.unsplash.com/photo-1550304943-4f24f54ddde9?q=80&w=800" }
+            ],
+            indian: [
+                { name: {th: "ไก่บัตเตอร์", en: "Butter Chicken", jp: "バターチキン", cn: "奶油咖喱鸡"}, desc: {th: "แกงไก่ในซอสมะเขือเทศเข้มข้น", en: "Tender chicken in rich tomato curry.", jp: "トマトベースのバターチキンカレー", cn: "奶油番茄咖喱鸡"}, ingredients: {th: "เนื้อไก่หมักโยเกิร์ต, มะเขือเทศเข้มข้น, เนยสด, ครีมสด, เครื่องเทศการัมมาซาลา", en: "Chicken, yogurt, tomato, butter, cream", jp: "鶏肉、ヨーグルト、トマト", cn: "鸡肉、酸奶、番茄"}, spicy: 1, allergy: "Dairy, Cashew Nut", image: "https://lh3.googleusercontent.com/proxy/J9GORStRfYpEslzAExtiNiWyrTjPtHwcIFaRZwO30FMmZe3Fs3ig5YYBqlRiTlqiR1Ru41ZD7yiutsvoM08quXdJ5cpJF0o3CJ4DwQi-EvgaUs82um4mdlsdsfU3LEzVsnNY" },
+                { name: {th: "แป้งนาน", en: "Naan Bread", jp: "ナン", cn: "印度烤饼"}, desc: {th: "ขนมปังย่างเตาถ่านแบบอินเดีย", en: "Traditional Indian flatbread.", jp: "タンドールで焼いたナン", cn: "印度烤饼"}, ingredients: {th: "แป้งสาลี, ยีสต์, โยเกิร์ต, นมสด, เนยใส", en: "Wheat flour, yeast, yogurt, milk, ghee", jp: "小麦粉、酵母、ヨーグルト", cn: "小麦粉、酵母、酸奶"}, allergy: "Gluten, Dairy", image: "https://preview.redd.it/homemade-garlic-naan-v0-82i5o8jwkwdf1.jpg?width=640&crop=smart&auto=webp&s=4bc48c1493de29fae74815dc29f43361c7b9786b" },
+                { name: {th: "ข้าวหมกไก่", en: "Chicken Biryani", jp: "チキンビリヤニ", cn: "印度鸡肉香饭"}, desc: {th: "ข้าวหมกเครื่องเทศหอมกรุ่น", en: "Fragrant spiced basmati rice.", jp: "香辛料の効いたチキンビリヤニ", cn: "印度香料鸡肉饭"}, ingredients: {th: "ข้าวบาสมาติ, เนื้อไก่, หอมเจียว, โยเกิร์ต, ขมิ้น, กานพลู, ลูกกระวาน", en: "Basmati rice, chicken, fried onion", jp: "ライス、鶏肉、揚げ玉ねぎ", cn: "长米、鸡肉、洋葱"}, spicy: 2, allergy: "Dairy", image: "https://www.thammculture.com/wp-content/uploads/2025/07/Untitled-658.jpg" },
+                { name: {th: "แกงดาล", en: "Dal Tadka", jp: "ダールカレー", cn: "黄豆咖喱"}, desc: {th: "แกงถั่วเหลืองสไตล์อินเดีย", en: "Yellow lentil curry.", jp: "レンズ豆のカレー", cn: "黄豆咖喱"}, ingredients: {th: "ถั่วเลนทิลเหลือง, หอมแดง, มะเขือเทศ, ขมิ้น, พริกแห้ง", en: "Yellow lentils, shallots, tomato", jp: "レンズ豆、エシャロット", cn: "黄扁豆、红葱头"}, spicy: 2, allergy: "None", image: "https://sc02.alicdn.com/kf/H56db79b2ae994c56aadb65d2bbd5b10bf.png" },
+                { name: {th: "ไก่ทันดูรี", en: "Tandoori Chicken", jp: "タンドリーチキン", cn: "唐杜里烤鸡"}, desc: {th: "ไก่ย่างหมักโยเกิร์ตและเครื่องเทศ", en: "Spiced roasted chicken.", jp: "ヨーグルトと香辛料の焼き鳥", cn: "唐杜里烤鸡"}, ingredients: {th: "ไก่ติดสะโพก, โยเกิร์ต, พริกแกงแดงอินเดีย, ขิงบด, กระเทียมบด", en: "Chicken, yogurt, Indian red curry paste", jp: "鶏肉、ヨーグルト、カレーペースト", cn: "鸡肉、酸奶、咖喱酱"}, spicy: 3, allergy: "Dairy", image: "https://www.rosalynth.com/home/wp-content/uploads/2022/03/Tandoori-Chicken.jpg" }
+            ],
+            dessert: [
+                { name: {th: "ช็อกโกแลตลาวา", en: "Chocolate Lava", jp: "チョコラーバ", cn: "巧克力熔岩"}, desc: {th: "เค้กช็อกโกแลตไส้ไหล", en: "Warm chocolate cake with molten center.", jp: "とろけるチョコのラヴァケーキ", cn: "巧克力熔岩蛋糕"}, ingredients: {th: "ช็อกโกแลตแท้, เนยสด, ไข่ไก่, น้ำตาลทราย, แป้งสาลี", en: "Dark chocolate, butter, egg, sugar", jp: "チョコ、バター、卵", cn: "巧克力、黄油、鸡蛋"}, allergy: "Egg, Dairy, Gluten", image: "https://i.pinimg.com/1200x/86/29/20/862920ed4760b3bd6a24714cdb9f553a.jpg" },
+                { name: {th: "ชีสเค้ก", en: "Cheesecake", jp: "チーズケーキ", cn: "芝士蛋糕"}, desc: {th: "ชีสเค้กเนื้อเนียนนุ่ม", en: "Creamy cheesecake on cracker crust.", jp: "ニューヨーク風チーズケーキ", cn: "纽约芝士蛋糕"}, ingredients: {th: "ครีมชีส, แครกเกอร์บด, เนยละลาย, น้ำตาลทราย", en: "Cream cheese, crackers, butter", jp: "クリームチーズ、クラッカー", cn: "芝士、饼干"}, allergy: "Dairy, Egg, Gluten", image: "https://www.gourmetandcuisine.com/Images/editor_upload/_editor20230825015850_original.jpg" },
+                { name: {th: "พุดดิ้งมะพร้าวอ่อน", en: "Coconut Pudding", jp: "ココナッツプリン", cn: "椰子布丁"}, desc: {th: "พุดดิ้งหอมกลิ่นมะพร้าวอ่อน", en: "Young coconut pudding.", jp: "ココナッツミルクのプリン", cn: "椰子布丁"}, ingredients: {th: "กะทิสด, เนื้อมะพร้าวอ่อน, นมสด, ผงวุ้น", en: "Coconut milk, young coconut meat", jp: "ココナッツミルク、牛乳", cn: "椰奶、椰子肉"}, allergy: "Coconut, Dairy", image: "https://howtocookhub.com/wp-content/uploads/2024/02/6-1.jpg" },
+                { name: {th: "มาการอง", en: "Macarons", jp: "マカロン", cn: "马卡龙"}, desc: {th: "ขนมสไตล์ฝรั่งเศสหลากสี", en: "Colorful French cookies.", jp: "カラフルなマカロン", cn: "法式马卡龙"}, ingredients: {th: "แป้งอัลมอนด์, น้ำตาลไอซิ่ง, ไข่ขาว, ไส้ครีม", en: "Almond flour, icing sugar, egg white", jp: "アーモンド、砂糖、卵白", cn: "杏仁粉、糖粉、蛋白"}, allergy: "Nut, Egg, Dairy", image: "https://i.pinimg.com/736x/e9/3f/c1/e93fc1f7bbcc19d965af3119ce39798b.jpg" },
+                { name: {th: "บราวนี่อัลมอนด์", en: "Almond Brownie", jp: "ブラウニー", cn: "杏仁布朗尼"}, desc: {th: "บราวนี่เนื้อหนึบเข้มข้น", en: "Chewy fudgy brownie with almonds.", jp: "アーモンド入りの濃厚ブラウニー", cn: "杏仁布朗尼"}, ingredients: {th: "ผงโกโก้เข้มข้น, ช็อกโกแลตชิพ, เนยสด, อัลมอนด์", en: "Cocoa, chocolate chips, butter, almonds", jp: "ココア、バター、アーモンド", cn: "可可、黄油、杏仁"}, allergy: "Nut, Egg, Gluten", image: "https://i.pinimg.com/1200x/d3/62/c6/d362c6fa63c03a7ea2ef4f83de9d1b0c.jpg" }
+            ],
+            drink: [
+                { name: {th: "ชาไทยเย็น", en: "Thai Iced Tea", jp: "タイティー", cn: "泰式奶茶"}, desc: {th: "ชาไทยรสหวานมันเข้มข้น", en: "Traditional Thai iced milk tea.", jp: "伝統的なタイのミルクティー", cn: "泰式奶茶"}, ingredients: {th: "ผงชาไทยโบราณ, นมข้นหวาน, นมข้นจืด, น้ำตาลทราย", en: "Thai tea powder, condensed milk", jp: "タイティー、練乳", cn: "茶粉、炼乳"}, allergy: "Dairy", image:"https://i.pinimg.com/1200x/26/9d/7b/269d7b76d68d3b5ed1e5ee78ac2d5fa9.jpg" },
+                { name: {th: "มัทฉะลาเต้", en: "Matcha Latte", jp: "抹茶ラテ", cn: "抹茶拿铁"}, desc: {th: "ชาเขียวมัทฉะนุ่มละมุน", en: "Matcha green tea with milk.", jp: "濃厚な抹茶ラテ", cn: "抹茶拿铁"}, ingredients: {th: "ผงมัทฉะพรีเมียม, นมสดแท้, น้ำเชื่อมไซรัป", en: "Matcha powder, fresh milk, syrup", jp: "抹茶パウダー、牛乳", cn: "抹茶粉、牛奶"}, allergy: "Dairy", image: "https://i.pinimg.com/736x/0a/26/08/0a26085b8e7a0407c5631d59e60569aa.jpg" },
+                { name: {th: "กาแฟเย็น", en: "Ice Coffee", jp: "コールドブリュー", cn: "冷萃咖啡"}, desc: {th: "กาแฟรสเข้มสดชื่น", en: "Smooth cold brew coffee.", jp: "水出しコーヒー", cn: "冷萃咖啡"}, ingredients: {th: "เมล็ดกาแฟคั่วบดละเอียด, น้ำสะอาด", en: "Ground coffee, water", jp: "コーヒー豆、水", cn: "咖啡豆、水"}, allergy: "None", image: "https://i.pinimg.com/736x/81/a0/5d/81a05d7fff14087444189cffdcbfcbb3.jpg" },
+                { name: {th: "สมูทตี้สตรอว์เบอร์รี", en: "Strawberry Smoothie", jp: "イチゴスムージー", cn: "草莓奶昔"}, desc: {th: "ผลไม้ปั่นสดชื่น", en: "Fresh fruit smoothie.", jp: "イチゴのスムージー", cn: "草莓奶昔"}, ingredients: {th: "สตรอว์เบอร์รีแช่แข็ง, โยเกิร์ตรสธรรมชาติ, นมสด", en: "Frozen strawberries, yogurt, milk", jp: "イチゴ、ヨーグルト、牛乳", cn: "草莓、酸奶、牛奶"}, allergy: "Dairy", image: "https://i.pinimg.com/1200x/fc/3d/e4/fc3de4813c5b9b46e48fe9294a223a0f.jpg" },
+                { name: {th: "น้ำมะนาวอัญชัน", en: "Butterfly Pea Lemonade", jp: "バタフライピー", cn: "蝶豆花柠檬"}, desc: {th: "น้ำอัญชันมะนาวสดชื่น", en: "Refreshing butterfly pea lemonade.", jp: "バタフライピーレモネード", cn: "蝶豆花柠檬"}, ingredients: {th: "ดอกอัญชันแห้ง, มะนาวสด, น้ำผึ้ง, โซดา", en: "Butterfly pea, lime, honey", jp: "バタフライピー、ライム", cn: "蝶豆花、青柠"}, allergy: "None", image: "https://www.bluemochatea.com/wp-content/uploads/2018/10/%E0%B8%A7%E0%B8%B4%E0%B8%98%E0%B8%B5%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B8%97%E0%B8%B3%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%AD%E0%B8%B1%E0%B8%8D%E0%B8%8A%E0%B8%B1%E0%B8%99%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%9C%E0%B8%B6%E0%B9%89%E0%B8%87%E0%B9%80%E0%B8%A5%E0%B8%A1%E0%B8%AD%E0%B8%99.jpg" },
+                { name: {th: "โมฮิโต้", en: "Mojito", jp: "モヒート", cn: "莫吉托"}, desc: {th: "ค็อกเทลรสสัมผัสสดชื่น", en: "Refreshing cocktail with lime and mint.", jp: "ライムとミントのカクテル", cn: "莫吉托鸡尾酒"}, ingredients: {th: "รัมขาว, มะนาว, ใบสะระแหน่, โซดา", en: "White rum, lime, mint, soda", jp: "ラム、ライム、ミント", cn: "朗姆酒、青柠、薄荷"}, allergy: "None", image: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?q=80&w=800" },
+                { name: {th: "มาร์การิต้า", en: "Margarita", jp: "マルゲリータ", cn: "玛格丽特"}, desc: {th: "ค็อกเทลรสเปรี้ยวเค็มที่ลงตัว", en: "Sour and salty tequila cocktail.", jp: "テキーラの甘酸っぱいカクテル", cn: "玛格丽特鸡尾酒"}, ingredients: {th: "ตีกีล่า, เหล้าส้ม, น้ำมะนาว, เกลือ", en: "Tequila, orange liqueur, salt", jp: "テキーラ、コアントロー、塩", cn: "龙舌兰、橙皮酒、盐"}, allergy: "None", image: "https://i.pinimg.com/736x/d8/44/c6/d844c67a5496e1c507ec1ec98ef95c50.jpg" },
+                { name: {th: "เนโกรนี", en: "Negroni", jp: "ネグローニ", cn: "尼格罗尼"}, desc: {th: "ค็อกเทลรสเข้มข้น แฝงความหวานอมขม", en: "Sophisticated bitter-sweet Italian cocktail.", jp: "イタリアの濃厚なカクテル", cn: "尼格罗尼鸡尾酒"}, ingredients: {th: "จิน, แคมพารี, สวีทเวอร์มุธ", en: "Gin, Campari, Sweet Vermouth", jp: "ジン、カンパリ、ベルモット", cn: "金酒、金巴利、味美思"}, allergy: "None", image: "https://i.pinimg.com/1200x/27/3c/97/273c974a036296fb566e7e808898b6be.jpg" }
+            ]
+        };
+
+        let currentLang = 'th';
+        let currentCat = 'thai';
+
+        function toggleDropdown() { document.getElementById("langDropdown").classList.toggle("show"); }
+
+        function changeLanguage(lang, label) {
+            currentLang = lang;
+            document.getElementById('current-lang-label').innerText = label;
+            document.getElementById('menuSearch').placeholder = translations[lang].search_placeholder;
+            document.querySelectorAll('.cat-btn').forEach(el => {
+                const key = el.getAttribute('data-key');
+                if(translations[lang][key]) el.innerText = translations[lang][key];
+            });
+            renderCards();
+        }
+
+        function filterMenu(cat, btn) {
+            currentCat = cat;
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('menuSearch').value = "";
+            renderCards();
+        }
+
+        function searchMenu() {
+            const searchText = document.getElementById('menuSearch').value.toLowerCase();
+            renderCards(searchText);
+        }
+
+        function renderCards(filterText = "") {
+            const grid = document.getElementById('menu-grid');
+            grid.innerHTML = '';
+            const items = foodData[currentCat] || [];
+            
+            const filteredItems = items.filter(item => {
+                return item.name[currentLang].toLowerCase().includes(filterText.toLowerCase());
+            });
+
+            filteredItems.forEach(item => {
+                let spicyHTML = "";
+                if (item.spicy) {
+                    let chilies = "";
+                    for(let i=0; i<5; i++) {
+                        chilies += (i < item.spicy) ? "🌶️" : `<span style="opacity: 0.2;">🌶️</span>`;
+                    }
+                    spicyHTML = `<div style="margin-bottom: 10px; font-size: 0.9rem;"><strong>${translations[currentLang].spicy_label}:</strong> ${chilies}</div>`;
+                }
+
+                grid.innerHTML += `
+                    <div class="menu-card">
+                        <img src="${item.image}" class="menu-img" onerror="this.src='https://via.placeholder.com/400x250?text=Kitchen365'">
+                        <div class="menu-info">
+                            <h3>${item.name[currentLang]}</h3>
+                            <p>${item.desc[currentLang]}</p>
+                            ${spicyHTML}
+                            <div style="font-size: 0.85rem; color: #555; margin-top: 10px; margin-bottom: 12px;">
+                                <strong>${translations[currentLang].ingredients_label}:</strong> 
+                                ${item.ingredients[currentLang] || item.ingredients['en'] || ''}
+                            </div>
+                            <span class="allergy">⚠️ ${translations[currentLang].allergy}: ${item.allergy}</span>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        window.onclick = (e) => { 
+            if (!e.target.matches('.dropbtn')) {
+                const dropdown = document.getElementById("langDropdown");
+                if (dropdown && dropdown.classList.contains('show')) dropdown.classList.remove('show');
+            }
+        }
+        renderCards();
+    </script>
+</body>
+</html>
